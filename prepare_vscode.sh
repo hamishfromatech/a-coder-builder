@@ -237,7 +237,11 @@ replace 's|([0-9]) Microsoft|\1 ${APP_NAME}|' build/lib/electron.ts
 # The check is overly strict and fails on legitimate Unicode characters in VS Code source
 # Replace the non-ASCII regex with one that never matches (null byte pattern)
 if [[ -f build/lib/optimize.js ]]; then
-  sed -i 's|/\[^\\x00-\\xFF\]+/g|/\\x00/g|g' build/lib/optimize.js
+  if is_gnu_sed; then
+    sed -i 's|/\[^\\x00-\\xFF\]+/g|/\\x00/g|g' build/lib/optimize.js
+  else
+    sed -i '' 's|/\[^\\x00-\\xFF\]+/g|/\\x00/g|g' build/lib/optimize.js
+  fi
 fi
 
 if [[ "${OS_NAME}" == "linux" ]]; then
