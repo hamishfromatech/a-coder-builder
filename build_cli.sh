@@ -32,6 +32,12 @@ if [[ "${OS_NAME}" == "osx" ]]; then
   export OPENSSL_LIB_DIR="$( pwd )/openssl/out/${VSCODE_ARCH}-osx/lib"
   export OPENSSL_INCLUDE_DIR="$( pwd )/openssl/out/${VSCODE_ARCH}-osx/include"
 
+  # Ensure the cross target is installed for the toolchain cargo will
+  # actually resolve to inside cli/ (which may pin its own Rust version),
+  # not just the one the setup-rust-toolchain action configured. Mirrors
+  # the Linux/Windows branches and fixes x64 builds on arm64 macOS hosts.
+  rustup target add "${VSCODE_CLI_TARGET}"
+
   export RUSTFLAGS="${RUSTFLAGS} --cap-lints=allow"
 
   cargo build --release --target "${VSCODE_CLI_TARGET}" --bin=code
