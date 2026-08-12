@@ -62,6 +62,17 @@ if [[ "${OS_NAME}" == "osx" ]]; then
     rm "${ZIP_FILE}"
 
     cd ..
+  elif [[ "${SELF_SIGN_OSX}" == "yes" ]]; then
+    # Ad-hoc self-sign: produces a structurally valid signature without an
+    # Apple Developer ID certificate or notarization. Gatekeeper will still
+    # warn "unidentified developer" (users bypass via right-click -> Open),
+    # but this avoids the "app is damaged" message that fully-unsigned
+    # quarantined apps get on recent macOS.
+    echo "+ ad-hoc self-sign (no notarization)"
+
+    cd "VSCode-darwin-${VSCODE_ARCH}"
+    codesign --force --deep --sign - ./*.app
+    cd ..
   fi
 
   if [[ "${SHOULD_BUILD_ZIP}" != "no" ]]; then
@@ -77,6 +88,11 @@ if [[ "${OS_NAME}" == "osx" ]]; then
     npx create-dmg ./*.app .
     mv ./*.dmg "../assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg"
     popd
+
+    # Ad-hoc sign the DMG container too so it isn't reported as unsigned.
+    if [[ "${SELF_SIGN_OSX}" == "yes" ]]; then
+      codesign --force --sign - "assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg"
+    fi
   fi
 
   if [[ "${SHOULD_BUILD_SRC}" == "yes" ]]; then
