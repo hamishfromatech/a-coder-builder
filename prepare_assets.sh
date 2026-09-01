@@ -85,12 +85,24 @@ if [[ "${OS_NAME}" == "osx" ]]; then
   if [[ "${SHOULD_BUILD_DMG}" != "no" ]]; then
     echo "Building and moving DMG"
     pushd "VSCode-darwin-${VSCODE_ARCH}"
-    npx create-dmg ./*.app .
-    mv ./*.dmg "../assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg"
+    # A-Coder: create-dmg code-signs the DMG by default and exits with
+    # "No suitable code signing identity found" when no Apple Developer ID
+    # certificate is configured (the self-sign path). Skip code signing when
+    # no cert is available; the DMG container is ad-hoc signed below instead.
+    if [[ -z "${CERTIFICATE_OSX_P12_DATA}" ]]; then
+      npx create-dmg ./*.app . --no-code-sign || echo "WARNING: create-dmg failed; shipping ZIP only"
+    else
+      npx create-dmg ./*.app . || echo "WARNING: create-dmg failed; shipping ZIP only"
+    fi
+    # Only move the DMG if one was actually produced, so a DMG failure does
+    # not abort the release (the ZIP is already in assets/).
+    if compgen -G "./*.dmg" >/dev/null; then
+      mv ./*.dmg "../assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg"
+    fi
     popd
 
     # Ad-hoc sign the DMG container too so it isn't reported as unsigned.
-    if [[ "${SELF_SIGN_OSX}" == "yes" ]]; then
+    if [[ "${SELF_SIGN_OSX}" == "yes" && -f "assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg" ]]; then
       codesign --force --sign - "assets/${APP_NAME}.${VSCODE_ARCH}.${RELEASE_VERSION}.dmg"
     fi
   fi
@@ -178,7 +190,10 @@ else
   fi
 
   if [[ "${SHOULD_BUILD_APPIMAGE}" != "no" ]]; then
-    . ../build/linux/appimage/build.sh
+    # A-Coder: run as a subprocess instead of sourcing so an AppImage failure
+    # cannot abort asset preparation — the tar/deb/rpm produced above must
+    # still ship when only the AppImage breaks
+    bash ../build/linux/appimage/build.sh || echo "WARNING: AppImage build failed; shipping without it"
   fi
 
   cd ..
@@ -210,9 +225,13 @@ else
 
   if [[ "${SHOULD_BUILD_APPIMAGE}" != "no" ]]; then
     echo "Moving AppImage"
-    mv build/linux/appimage/out/*.AppImage* assets/
+    if compgen -G "build/linux/appimage/out/*.AppImage*" >/dev/null; then
+      mv build/linux/appimage/out/*.AppImage* assets/
 
-    find assets -name '*.AppImage*' -exec bash -c 'mv $0 ${0/_-_/-}' {} \;
+      find assets -name '*.AppImage*' -exec bash -c 'mv $0 ${0/_-_/-}' {} \;
+    else
+      echo "WARNING: no AppImage output found; shipping without it"
+    fi
   fi
 
   VSCODE_PLATFORM="linux"

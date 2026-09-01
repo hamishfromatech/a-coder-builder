@@ -29,14 +29,21 @@ if [[ "${VSCODE_ARCH}" == "x64" ]]; then
   sed -i 's/grep docker/# grep docker/' pkg2appimage.AppDir/usr/share/pkg2appimage/functions.sh
 
   if [[ "${VSCODE_QUALITY}" == "insider" ]]; then
-    sed -i 's|@@NAME@@|Void-Insiders|g' recipe.yml
-    sed -i 's|@@APPNAME@@|void-insiders|g' recipe.yml
-    sed -i 's|@@ICON@@|void-insiders|g' recipe.yml
+    # A-Coder: substitute with the names the deb actually packages (see
+    # product.json: applicationName=a-coder, linuxIconName=a-coder-editor),
+    # not the old Void branding — the recipe looks for these exact files
+    # inside the extracted .deb and the unconditional `convert @@ICON@@.png`
+    # used to fail with "unable to open image `void.png'" on x64, killing the
+    # whole asset preparation before tar/deb/rpm were moved to assets/
+    sed -i "s|@@NAME@@|${APP_NAME:-A-Coder}-Insiders|g" recipe.yml
+    sed -i "s|@@APPNAME@@|${BINARY_NAME:-a-coder}-insiders|g" recipe.yml
+    sed -i "s|@@ICON@@|${LINUX_ICON_NAME:-a-coder-editor}|g" recipe.yml
   else
-    # Void branding instead of default codium
-    sed -i 's|@@NAME@@|Void|g' recipe.yml
-    sed -i 's|@@APPNAME@@|void|g' recipe.yml
-    sed -i 's|@@ICON@@|void|g' recipe.yml
+    # A-Coder: same — real packaged names via env (APP_NAME/BINARY_NAME come
+    # from the workflow env), with the product.json defaults as fallback
+    sed -i "s|@@NAME@@|${APP_NAME:-A-Coder}|g" recipe.yml
+    sed -i "s|@@APPNAME@@|${BINARY_NAME:-a-coder}|g" recipe.yml
+    sed -i "s|@@ICON@@|${LINUX_ICON_NAME:-a-coder-editor}|g" recipe.yml
   fi
 
   # workaround that enforces x86 ARCH for pkg2appimage having /__w/vscodium/vscodium/build/linux/appimage/VSCodium/VSCodium.AppDir/usr/share/codium/resources/app/node_modules/rc/index.js is of architecture armhf
@@ -45,7 +52,7 @@ if [[ "${VSCODE_ARCH}" == "x64" ]]; then
 
   rm -f pkg2appimage-*.AppImage
   rm -rf pkg2appimage.AppDir
-  rm -rf Void* # Void had this commented out at one point
+  rm -rf "${APP_NAME:-A-Coder}"* # A-Coder: was Void* before the branding fix
 fi
 
 cd "${CALLER_DIR}"
